@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajedrez clásico</title>
+<meta name="claude:search" content="Juego de ajedrez para jugar en el navegador contra un motor clásico de búsqueda minimax con poda alfa-beta, sin redes neuronales. Se elige entre cinco niveles o una profundidad a medida, y una pantalla de cristal líquido muestra lo que la máquina calculó: profundidad, posiciones revisadas, evaluación y línea prevista. Parece una computadora de ajedrez de sobremesa de los años 80 y 90.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=VT323&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9.1.1/assets/chessground.cburnett.css">
+<style>
+/* VOICE: juguete serio de los 80, preciso y cálido, nada de neón.
+   IDEA: una computadora de ajedrez de sobremesa: carcasa de plástico, tablero empotrado, pantalla LCD.
+   PICTURE: el tablero mismo, grande, dentro de su bisel; la LCD verde debajo o al lado.
+   COLOUR and TYPE: carcasa grafito (día: plástico gris claro), casillas madera, LCD verde oliva, LED rojo. Chakra Petch + IBM Plex Sans + VT323 en la LCD.
+   LAYOUT: móvil: título, tablero, LCD, controles. Ancho: tablero a la izquierda, panel a la derecha. */
+:root{color-scheme:light dark;--bg:light-dark(#d9d5cc,#191715);--case:light-dark(#c8c3b8,#262320);--bezel:light-dark(#3a3632,#0e0d0c);--ink:light-dark(#1d1b19,#ece7df);--mute:light-dark(#57524b,#a59e93);--lt:#ecd7b1;--dk:#b3825a;--lcd:#a8b48c;--lcdi:#1e2a15;--led:#d8322b;--btn:light-dark(#ece9e3,#34302c);--line:light-dark(#b2ac9f,#3b3632)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:auto;padding:clamp(12px,3vw,32px) max(3vw,12px) 40px}
+header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{font:700 clamp(26px,5vw,40px)/1.05 "Chakra Petch",sans-serif;margin:0;letter-spacing:.01em}
+header p{margin:0;color:var(--mute);font-size:15px}
+h2{font:700 24px/1.1 "Chakra Petch",sans-serif;margin:0 0 10px}
+.game{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:880px){.game{grid-template-columns:minmax(0,min(76vh,640px)) minmax(300px,1fr);align-items:start}}
+.unit{background:var(--case);border-radius:18px;padding:clamp(8px,2vw,16px);box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 10px 30px rgba(0,0,0,.25)}
+.bezel{background:var(--bezel);border-radius:8px;padding:clamp(4px,1.2vw,10px);position:relative}
+.cg-wrap{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;user-select:none;-webkit-user-select:none;touch-action:manipulation;border-radius:3px;overflow:hidden}
+.q{position:relative;background:var(--lt);cursor:pointer}.q.d{background:var(--dk)}
+.q.last{background:#d9c766}.q.d.last{background:#b39e3f}
+.q.sel{background:#8fb26a}.q.d.sel{background:#6f9a4b}
+.q.chk{background:radial-gradient(circle,#ff4a3d 0,#e2332a 35%,transparent 75%),var(--lt)}.q.d.chk{background:radial-gradient(circle,#ff4a3d 0,#e2332a 35%,transparent 75%),var(--dk)}
+.cg-wrap piece{position:absolute;inset:0;background-size:cover;pointer-events:none;display:grid;place-items:center;font-size:7vmin;line-height:1}
+.q.to::after{content:"";position:absolute;inset:36%;border-radius:50%;background:rgba(30,50,20,.38)}
+.q.to.cap::after{inset:3%;background:none;border:5px solid rgba(30,50,20,.38)}
+.q i{position:absolute;font:600 11px/1 "IBM Plex Sans",sans-serif;font-style:normal;color:var(--dk);pointer-events:none}.q.d i{color:var(--lt)}
+.q i.r{top:3px;left:3px}.q i.f{bottom:2px;right:4px}
+.over{position:absolute;inset:0;display:none;place-items:center;background:rgba(10,10,8,.45);border-radius:8px;z-index:3}
+.over.on{display:grid}
+.card{background:var(--btn);color:var(--ink);border-radius:12px;padding:18px 20px;text-align:center;max-width:300px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card b{display:block;font:700 22px/1.2 "Chakra Petch",sans-serif;margin-bottom:6px}
+.promo{display:flex;gap:6px;margin-top:8px}.promo button{width:62px;height:62px;padding:0;position:relative}
+.promo .cg-wrap{display:block;aspect-ratio:auto;position:absolute;inset:4px;background:none}
+.lcd{background:var(--lcd);color:var(--lcdi);border-radius:6px;padding:10px 14px;margin-top:clamp(8px,1.6vw,14px);font-family:VT323,ui-monospace,monospace;box-shadow:inset 0 2px 6px rgba(0,0,0,.35);position:relative}
+.lcd .st{font-size:28px;line-height:1.1;display:flex;align-items:center;gap:10px}
+.led{width:12px;height:12px;border-radius:50%;background:#5a1512;flex:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
+.led.on{background:var(--led);box-shadow:0 0 10px var(--led)}
+@media (prefers-reduced-motion:no-preference){.led.on{animation:blink .8s steps(2) infinite}@keyframes blink{50%{opacity:.35}}}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 12px;margin-top:6px}
+.grid4 span{display:block;font-size:18px;opacity:.75;line-height:1}.grid4 strong{font-weight:400;font-size:26px;line-height:1.1;white-space:nowrap}
+.pv{font-size:21px;line-height:1.2;margin-top:6px;min-height:2.4em;overflow-wrap:anywhere}
+@media(max-width:420px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.panel{display:grid;gap:16px}
+.box{background:var(--case);border-radius:14px;padding:16px}
+.levels{display:grid;gap:6px}
+.lv{display:grid;grid-template-columns:34px 1fr;gap:2px 10px;text-align:left;align-items:center;padding:9px 12px}
+.lv b{grid-row:span 2;font:700 22px/1 "Chakra Petch",sans-serif;text-align:center}
+.lv small{color:var(--mute);font-size:13px;line-height:1.35}
+.lv[aria-pressed=true]{outline:3px solid var(--led);outline-offset:-3px}
+button{font:600 16px/1.2 "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #3d7bd9;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1 1 auto}
+.red{background:var(--led);color:#fff;border-color:transparent}
+.custom{display:none;gap:10px;margin-top:10px;padding:12px;border:1px dashed var(--line);border-radius:10px}.custom.on{display:grid}
+.custom label{display:flex;align-items:center;gap:10px;font-size:15px}
+input[type=range]{flex:1;accent-color:var(--led);height:32px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
+.moves{font-size:15px;max-height:220px;overflow:auto;display:grid;grid-template-columns:2.4em 1fr 1fr;gap:2px 8px;font-variant-numeric:tabular-nums}
+.moves span:nth-child(3n+1){color:var(--mute);text-align:right}
+.moves .now{background:var(--lcd);color:var(--lcdi);border-radius:4px;padding:0 4px}
+.empty{color:var(--mute);font-size:15px;margin:0}
+.side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.side button[aria-pressed=true]{outline:3px solid var(--led);outline-offset:-3px}
+.how{margin-top:32px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.how p{margin:0 0 8px;max-width:66ch}.how h3{font:700 18px/1.2 "Chakra Petch",sans-serif;margin:0 0 6px}
+.foot{color:var(--mute);font-size:13px;margin-top:22px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Ajedrez clásico</h1><p>Contra una máquina como las de antes: cálculo puro, sin redes neuronales.</p></header>
+<div class="game">
+  <div class="unit">
+    <div class="bezel">
+      <div class="cg-wrap" id="board" role="grid" aria-label="Tablero"></div>
+      <div class="over" id="over"><div class="card" id="card"></div></div>
+    </div>
+    <div class="lcd" aria-live="polite">
+      <div class="st"><span class="led" id="led"></span><span id="st">Tu turno</span></div>
+      <div class="grid4">
+        <div><span>Profundidad</span><strong id="dDepth">–</strong></div>
+        <div><span>Posiciones</span><strong id="dNodes">–</strong></div>
+        <div><span>Tiempo</span><strong id="dTime">–</strong></div>
+        <div><span>Evaluación</span><strong id="dEval">–</strong></div>
+      </div>
+      <div class="pv" id="dPv">Mueve una pieza: toca la pieza y luego la casilla.</div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="box">
+      <div class="row">
+        <button id="bUndo">Deshacer</button><button id="bFlip">Girar tablero</button><button id="bNew" class="red">Nueva partida</button>
+      </div>
+    </div>
+    <div class="box">
+      <h2>Nivel de la máquina</h2>
+      <div class="levels" id="levels"></div>
+      <div class="custom" id="custom">
+        <label>Profundidad <input type="range" id="cDepth" min="1" max="6" step="1"> <strong id="cDepthV"></strong></label>
+        <label><input type="checkbox" id="cPos"> Evaluar posición (centro, desarrollo, rey)</label>
+        <label><input type="checkbox" id="cQ"> Seguir las capturas al final</label>
+      </div>
+    </div>
+    <div class="box">
+      <h2>Jugadas</h2>
+      <div class="moves" id="moves"></div>
+    </div>
+  </div>
+</div>
+<section class="how">
+  <div><h3>Cómo piensa</h3><p>Prueba todas sus jugadas, luego todas tus respuestas, y así hasta la profundidad del nivel. Supone que tú siempre respondes lo mejor y elige la jugada que le deja mejor parado. La poda alfa-beta descarta las ramas que ya no pueden cambiar la decisión.</p></div>
+  <div><h3>Qué sabe y qué no</h3><p>En los niveles 1 a 3 solo cuenta material: peón 1, caballo y alfil 3, torre 5, dama 9. No entiende de posición, así que cuando nada está en juego elige al azar entre las jugadas empatadas. Los niveles 4 y 5 suman ideas sencillas de posición, como las máquinas de los 90.</p></div>
+  <div><h3>Su punto débil</h3><p>No ve más allá de su profundidad: el efecto horizonte. Si pierde la dama una jugada después de donde deja de mirar, no se entera. En la pantalla ves lo que calculó; úsalo para tenderle trampas.</p></div>
+</section>
+<p class="foot">Profundidad contada en jugadas de un solo bando. Piezas cburnett (CC BY-SA 3.0), de Lichess. La partida se guarda en este navegador.</p>
+</div>
+<script src="engine.js"></script>
+<script>
+{
+const LV=[
+ {name:'Novato',d:1,pos:0,q:0,txt:'Mira 1 jugada. Come todo lo que puede, aunque esté defendido.'},
+ {name:'Aficionado',d:2,pos:0,q:0,txt:'2 jugadas, solo material. Ve tus amenazas inmediatas.'},
+ {name:'Club',d:4,pos:0,q:1,txt:'4 jugadas, solo material, siguiendo las capturas hasta el final.'},
+ {name:'Años 90',d:4,pos:1,q:1,txt:'4 jugadas, material y posición básica: centro, desarrollo, rey.'},
+ {name:'Años 2000',d:5,pos:1,q:1,txt:'5 jugadas, posición y capturas. El más fuerte.',time:7000},
+ {name:'A tu medida',custom:1,txt:'Tú eliges la profundidad y qué evalúa.'}];
+const NAMES=['','pawn','knight','bishop','rook','queen','king'],GLY=['','♟','♞','♝','♜','♛','♚'];
+const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const E=makeEngine(),$=id=>document.getElementById(id);
+let S={moves:[],human:0,level:2,custom:{d:4,pos:0,q:0},flip:false};
+let sel=-1,targets=[],thinking=false,worker=null,jobId=0,pending=null,lastInfo=null;
+try{const s=JSON.parse(localStorage.getItem('ajedrez-clasico-v1'));if(s&&Array.isArray(s.moves))S=Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('ajedrez-clasico-v1',JSON.stringify(S))}catch(e){}};
+function replay(){E.load(START);const ok=[];for(const m of S.moves){const x=E.find(m.f,m.t,m.pr);if(!x)break;m.san=E.san(x);E.play(x);ok.push(m)}S.moves=ok}
+replay();
+
+const opts=()=>{const l=LV[S.level];return l.custom?{depth:S.custom.d,pos:S.custom.pos,q:S.custom.q,time:15000}:{depth:l.d,pos:l.pos,q:l.q,time:l.time||10000}};
+const sqName=s=>E.sq(s);
+
+/* ---------- tablero ---------- */
+const board=$('board');
+let glyphs=false;
+function draw(){
+  const B=E.board(),last=S.moves[S.moves.length-1],st=E.status(),chk=(st==='jaque'||st==='mate')?E.king(E.turn()):-1;
+  let h='';
+  for(let i=0;i<64;i++){
+    const rr=S.flip?(i>>3):7-(i>>3),ff=S.flip?7-(i&7):(i&7),s=rr*16+ff,p=B[s];
+    const cls=['q',(rr+ff)%2?'':'d'];
+    if(last&&(s===last.f||s===last.t))cls.push('last');
+    if(s===sel)cls.push('sel');
+    if(s===chk)cls.push('chk');
+    const tg=targets.find(m=>m.t===s);if(tg)cls.push('to',tg.c?'cap':'');
+    let inner='';
+    if((i&7)===0)inner+=`<i class="r">${rr+1}</i>`;
+    if((i>>3)===7)inner+=`<i class="f">${'abcdefgh'[ff]}</i>`;
+    if(p)inner+=`<piece class="${NAMES[p&7]} ${p&8?'black':'white'}">${glyphs?GLY[p&7]+'︎':''}</piece>`;
+    h+=`<div class="${cls.join(' ')}" data-s="${s}" role="gridcell" aria-label="${sqName(s)}">${inner}</div>`;
+  }
+  board.innerHTML=h;
+  if(!glyphs){const pc=board.querySelector('piece');if(pc&&getComputedStyle(pc).backgroundImage==='none'){glyphs=true;board.querySelectorAll('piece').forEach(x=>{x.style.color=x.classList.contains('white')?'#fff':'#111';x.style.webkitTextStroke='1px #000'});draw()}}
+}
+board.addEventListener('click',e=>{
+  const q=e.target.closest('.q');if(!q||thinking||over())return;
+  if(E.turn()!==S.human)return;
+  const s=+q.dataset.s,B=E.board();
+  const ms=targets.filter(m=>m.t===s);
+  if(sel>=0&&ms.length){if(ms.length>1)return askPromo(ms);return human(ms[0])}
+  if(B[s]&&(B[s]&8)===S.human&&s!==sel){sel=s;targets=E.legal().filter(m=>m.f===s)}else{sel=-1;targets=[]}
+  draw();
+});
+function askPromo(ms){
+  const c=S.human?'black':'white';
+  card(`<b>Coronar</b><div class="promo">${[5,4,3,2].map(t=>`<button data-p="${t}" aria-label="${NAMES[t]}"><span class="cg-wrap"><piece class="${NAMES[t]} ${c}">${glyphs?GLY[t]+'︎':''}</piece></span></button>`).join('')}</div>`);
+  $('card').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{hideCard();human(ms.find(m=>m.pr===+b.dataset.p))});
+}
+function card(h){$('card').innerHTML=h;$('over').classList.add('on')}
+function hideCard(){$('over').classList.remove('on')}
+
+/* ---------- partida ---------- */
+function apply(m){const x=E.find(m.f,m.t,m.pr);const san=E.san(x);E.play(x);S.moves.push({f:x.f,t:x.t,pr:x.pr||0,san});sel=-1;targets=[];save()}
+function human(m){apply(m);refresh();if(!over())think()}
+function over(){const s=E.status();return s!=='juego'&&s!=='jaque'}
+const RES={mate:'Jaque mate',ahogado:'Tablas por ahogado',cincuenta:'Tablas por la regla de 50 jugadas',repeticion:'Tablas por triple repetición',material:'Tablas: no queda material para dar mate'};
+function refresh(){
+  draw();moves();
+  const s=E.status();
+  if(over()){
+    const won=s==='mate'&&E.turn()!==S.human,txt=s==='mate'?(won?'Jaque mate. ¡Ganas tú!':'Jaque mate. Gana la máquina.'):RES[s];
+    status(txt,false);
+    card(`<b>${txt}</b><p>${S.moves.length} medias jugadas en el nivel ${LV[S.level].name}.</p><div class="row"><button id="cUndo">Deshacer</button><button class="red" id="cNew">Nueva partida</button></div>`);
+    $('cUndo').onclick=undo;$('cNew').onclick=newGame;
+  }else{hideCard();if(!thinking)status(E.turn()===S.human?(s==='jaque'?'Jaque. Tu turno':'Tu turno'):'Pensando…',thinking)}
+  $('bUndo').disabled=!S.moves.length;
+}
+function status(t,on){$('st').textContent=t;$('led').classList.toggle('on',!!on)}
+function moves(){
+  const el=$('moves');
+  if(!S.moves.length){el.innerHTML='<p class="empty" style="grid-column:1/-1">Todavía no hay jugadas.</p>';return}
+  let h='';
+  for(let i=0;i<S.moves.length;i+=2){
+    const a=S.moves[i],b=S.moves[i+1],n=S.moves.length-1;
+    h+=`<span>${i/2+1}.</span><span class="${i===n?'now':''}">${a.san}</span><span class="${i+1===n?'now':''}">${b?b.san:''}</span>`;
+  }
+  el.innerHTML=h;el.scrollTop=el.scrollHeight;
+}
+function showInfo(r,final){
+  lastInfo=r;
+  $('dDepth').textContent=r.depth||'–';
+  $('dNodes').textContent=r.nodes.toLocaleString('es');
+  $('dTime').textContent=(r.ms/1000).toFixed(1)+' s';
+  const M=E.MATE,eng=E.turn(),sc=r.score;
+  let ev;
+  if(Math.abs(sc)>M-500){const n=Math.ceil((M-Math.abs(sc))/2);ev=(sc>0?'Mate en ':'Recibe mate en ')+n}
+  else{const w=(eng?-sc:sc)/100;ev=(w>0?'+':'')+w.toFixed(1)}
+  $('dEval').textContent=ev;
+  const line=[];let k=0;
+  for(const m of r.line){const x=E.find(m.f,m.t,m.pr);if(!x)break;line.push(E.san(x));E.play(x);k++}
+  for(;k>0;k--)E.back();
+  let t=line.length?'Prevé: '+line.join(' '):'';
+  if(final&&r.ties>1)t+=` · Eligió al azar entre ${r.ties} jugadas igual de buenas de ${r.total}.`;
+  $('dPv').textContent=t;
+}
+function think(){
+  thinking=true;status('Pensando…',true);
+  const id=++jobId,o=opts(),fen=E.fen(),t0=Date.now();
+  const done=r=>{
+    if(id!==jobId)return;
+    const wait=Math.max(0,450-(Date.now()-t0));
+    setTimeout(()=>{if(id!==jobId)return;thinking=false;showInfo(r,true);apply(r.move);refresh()},wait);
+  };
+  if(!worker&&worker!==false){try{worker=new Worker('engine.js')}catch(e){worker=false}}
+  if(worker){
+    worker.onmessage=e=>{if(e.data.id!==id)return;if(e.data.k==='info'){showInfo(e.data.r,false);status('Pensando… profundidad '+e.data.r.depth,true)}else done(e.data.r)};
+    worker.onerror=()=>{worker.terminate();worker=false;if(id===jobId)runLocal()};
+    worker.postMessage({id,fen,opt:o});
+  }else runLocal();
+  function runLocal(){setTimeout(()=>{const T=makeEngine();T.load(fen);done(T.search(o))},30)}
+}
+function stopThinking(){jobId++;thinking=false;if(worker){worker.terminate();worker=null}}
+function undo(){
+  stopThinking();hideCard();
+  if(!S.moves.length)return;
+  do{E.back();S.moves.pop()}while(S.moves.length&&E.turn()!==S.human);
+  sel=-1;targets=[];save();refresh();
+  if(E.turn()!==S.human)think();
+}
+function newGame(){
+  stopThinking();
+  const c=S.pick==='b'?8:S.pick==='r'?(Math.random()<.5?0:8):0;
+  S.human=c;S.flip=c===8;S.moves=[];E.load(START);sel=-1;targets=[];save();
+  ['dDepth','dNodes','dTime','dEval'].forEach(i=>$(i).textContent='–');$('dPv').textContent=c?'Juegas con negras. La máquina abre.':'Juegas con blancas. Empiezas tú.';
+  refresh();if(E.turn()!==S.human)think();
+}
+$('bUndo').onclick=undo;
+$('bFlip').onclick=()=>{S.flip=!S.flip;save();draw()};
+$('bNew').onclick=()=>{
+  const p=S.pick||'w';
+  card(`<b>Nueva partida</b><p>¿Con qué color juegas?</p><div class="side">${[['w','Blancas'],['b','Negras'],['r','Al azar']].map(([k,t])=>`<button data-c="${k}" aria-pressed="${p===k}">${t}</button>`).join('')}</div><div class="row" style="margin-top:12px"><button id="cCancel">Cancelar</button><button class="red" id="cGo">Empezar</button></div>`);
+  $('card').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{S.pick=b.dataset.c;$('card').querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  $('cCancel').onclick=()=>{hideCard();refresh()};$('cGo').onclick=newGame;
+};
+
+/* ---------- niveles ---------- */
+$('levels').innerHTML=LV.map((l,i)=>`<button class="lv" data-l="${i}" aria-pressed="false"><b>${l.custom?'+':i+1}</b><span>${l.name}</span><small>${l.txt}</small></button>`).join('');
+function levelUI(){
+  document.querySelectorAll('.lv').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.l===S.level));
+  $('custom').classList.toggle('on',!!LV[S.level].custom);
+  $('cDepth').value=S.custom.d;$('cDepthV').textContent=S.custom.d;$('cPos').checked=!!S.custom.pos;$('cQ').checked=!!S.custom.q;
+}
+$('levels').onclick=e=>{const b=e.target.closest('.lv');if(!b)return;S.level=+b.dataset.l;save();levelUI()};
+$('cDepth').oninput=e=>{S.custom.d=+e.target.value;$('cDepthV').textContent=S.custom.d;save()};
+$('cPos').onchange=e=>{S.custom.pos=e.target.checked?1:0;save()};
+$('cQ').onchange=e=>{S.custom.q=e.target.checked?1:0;save()};
+levelUI();
+refresh();
+if(!over()&&E.turn()!==S.human)think();
+}
+</script>
+</body>
+</html>
