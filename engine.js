@@ -277,7 +277,7 @@ function makeEngine() {
   }
 
   /* ---------- utilidades para la interfaz ---------- */
-  const LET = ['', '', 'C', 'A', 'T', 'D', 'R'];
+  const LET = ['', '', 'N', 'B', 'R', 'Q', 'K']; // notación inglesa, la que leen Chess.com y Lichess
   function san(m, list) {
     list = list || legal();
     let s;

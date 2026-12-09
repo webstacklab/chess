@@ -76,6 +76,16 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
 .how{margin-top:32px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .how p{margin:0 0 8px;max-width:66ch}.how h3{font:700 18px/1.2 "Chakra Petch",sans-serif;margin:0 0 6px}
 .foot{color:var(--mute);font-size:13px;margin-top:22px}
+.marks{position:absolute;inset:clamp(4px,1.2vw,10px);width:calc(100% - 2*clamp(4px,1.2vw,10px));height:calc(100% - 2*clamp(4px,1.2vw,10px));pointer-events:none;z-index:2}
+.cg-wrap.drawing{touch-action:none}
+.nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);gap:6px;margin-top:clamp(8px,1.6vw,14px)}
+.nav button{font-size:22px;padding:4px}.nav .pen{font-size:16px}
+.pen[aria-pressed=true]{background:#15781b;color:#fff;border-color:transparent}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}.mhead h2{margin:0}
+.moves span[data-i]{cursor:pointer;border-radius:4px;padding:0 4px}
+.moves .view{outline:2px solid var(--led)}
+.hint{font-size:14px;color:var(--mute);margin:10px 0 0}.hint a{color:inherit}
+.card textarea{width:100%;min-height:140px;font:14px/1.4 ui-monospace,monospace;margin:8px 0;border-radius:8px;padding:8px}
 </style>
 </head>
 <body>
@@ -85,7 +95,12 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
   <div class="unit">
     <div class="bezel">
       <div class="cg-wrap" id="board" role="grid" aria-label="Tablero"></div>
+      <svg class="marks" id="marks" viewBox="0 0 8 8" aria-hidden="true"></svg>
       <div class="over" id="over"><div class="card" id="card"></div></div>
+    </div>
+    <div class="nav">
+      <button id="nFirst" aria-label="Ir al inicio">«</button><button id="nPrev" aria-label="Jugada anterior">‹</button><button id="nNext" aria-label="Jugada siguiente">›</button><button id="nLast" aria-label="Ir a la posición actual">»</button>
+      <button id="bPen" class="pen" aria-pressed="false" title="En el ordenador: clic derecho y arrastrar">Marcar</button>
     </div>
     <div class="lcd" aria-live="polite">
       <div class="st"><span class="led" id="led"></span><span id="st">Tu turno</span></div>
@@ -114,8 +129,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
       </div>
     </div>
     <div class="box">
-      <h2>Jugadas</h2>
+      <div class="mhead"><h2>Jugadas</h2><button id="bPgn">Copiar PGN</button></div>
       <div class="moves" id="moves"></div>
+      <p class="hint">Pega el PGN en <a href="https://www.chess.com/analysis" target="_blank" rel="noopener">Chess.com → Análisis</a> o en <a href="https://lichess.org/paste" target="_blank" rel="noopener">Lichess → Importar</a> para analizar la partida.</p>
     </div>
   </div>
 </div>
@@ -124,7 +140,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
   <div><h3>Qué sabe y qué no</h3><p>En los niveles 1 a 3 solo cuenta material: peón 1, caballo y alfil 3, torre 5, dama 9. No entiende de posición, así que cuando nada está en juego elige al azar entre las jugadas empatadas. Los niveles 4 y 5 suman ideas sencillas de posición, como las máquinas de los 90.</p></div>
   <div><h3>Su punto débil</h3><p>No ve más allá de su profundidad: el efecto horizonte. Si pierde la dama una jugada después de donde deja de mirar, no se entera. En la pantalla ves lo que calculó; úsalo para tenderle trampas.</p></div>
 </section>
-<p class="foot">Profundidad contada en jugadas de un solo bando. Piezas cburnett (CC BY-SA 3.0), de Lichess. La partida se guarda en este navegador.</p>
+<p class="foot">Profundidad contada en jugadas de un solo bando: profundidad 4 son 2 rondas completas. Notación en inglés (N caballo, B alfil, R torre, Q dama, K rey) para que el PGN sirva en Chess.com y Lichess. Flechas: clic derecho y arrastrar en el ordenador, o botón Marcar en el teléfono. Teclas ← → para repasar. Piezas cburnett (CC BY-SA 3.0), de Lichess. La partida se guarda en este navegador.</p>
 </div>
 <script src="engine.js"></script>
 <script>
@@ -141,6 +157,8 @@ const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const E=makeEngine(),$=id=>document.getElementById(id);
 let S={moves:[],human:0,level:2,custom:{d:4,pos:0,q:0},flip:false};
 let sel=-1,targets=[],thinking=false,worker=null,jobId=0,pending=null,lastInfo=null;
+let view=null,marks=[],pen=false,mStart=-1;   // view: nº de jugadas mostradas al repasar (null = posición actual)
+const VE=makeEngine();
 try{const s=JSON.parse(localStorage.getItem('ajedrez-clasico-v1'));if(s&&Array.isArray(s.moves))S=Object.assign(S,s)}catch(e){}
 const save=()=>{try{localStorage.setItem('ajedrez-clasico-v1',JSON.stringify(S))}catch(e){}};
 function replay(){E.load(START);const ok=[];for(const m of S.moves){const x=E.find(m.f,m.t,m.pr);if(!x)break;m.san=E.san(x);E.play(x);ok.push(m)}S.moves=ok}
@@ -152,8 +170,14 @@ const sqName=s=>E.sq(s);
 /* ---------- tablero ---------- */
 const board=$('board');
 let glyphs=false;
+function shown(){
+  if(view===null)return E;
+  VE.load(START);
+  for(const m of S.moves.slice(0,view))VE.play(VE.find(m.f,m.t,m.pr));
+  return VE;
+}
 function draw(){
-  const B=E.board(),last=S.moves[S.moves.length-1],st=E.status(),chk=(st==='jaque'||st==='mate')?E.king(E.turn()):-1;
+  const X=shown(),B=X.board(),last=S.moves[(view??S.moves.length)-1],st=X.status(),chk=(st==='jaque'||st==='mate')?X.king(X.turn()):-1;
   let h='';
   for(let i=0;i<64;i++){
     const rr=S.flip?(i>>3):7-(i>>3),ff=S.flip?7-(i&7):(i&7),s=rr*16+ff,p=B[s];
@@ -169,9 +193,41 @@ function draw(){
     h+=`<div class="${cls.join(' ')}" data-s="${s}" role="gridcell" aria-label="${sqName(s)}">${inner}</div>`;
   }
   board.innerHTML=h;
+  drawMarks();
   if(!glyphs){const pc=board.querySelector('piece');if(pc&&getComputedStyle(pc).backgroundImage==='none'){glyphs=true;board.querySelectorAll('piece').forEach(x=>{x.style.color=x.classList.contains('white')?'#fff':'#111';x.style.webkitTextStroke='1px #000'});draw()}}
 }
+/* ---------- flechas y marcas (clic derecho, o modo Marcar en el teléfono) ---------- */
+function cxy(s){const f=s&7,r=s>>4;return S.flip?[7-f+.5,r+.5]:[f+.5,7-r+.5]}
+function drawMarks(){
+  let h='';
+  for(const m of marks){
+    const [x1,y1]=cxy(m.f);
+    if(m.f===m.t){h+=`<circle cx="${x1}" cy="${y1}" r=".44" fill="none" stroke="rgba(21,120,27,.8)" stroke-width=".08"/>`;continue}
+    const [x2,y2]=cxy(m.t),dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,nx=-uy,ny=ux,w=.075,hw=.22,hl=.38;
+    const bx=x2-ux*hl,by=y2-uy*hl,sx=x1+ux*.25,sy=y1+uy*.25;
+    const P=[[sx+nx*w,sy+ny*w],[bx+nx*w,by+ny*w],[bx+nx*hw,by+ny*hw],[x2,y2],[bx-nx*hw,by-ny*hw],[bx-nx*w,by-ny*w],[sx-nx*w,sy-ny*w]];
+    h+=`<polygon points="${P.map(p=>p.map(v=>v.toFixed(3)).join(',')).join(' ')}" fill="rgba(21,120,27,.75)"/>`;
+  }
+  $('marks').innerHTML=h;
+}
+const sqAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY),q=el&&el.closest&&el.closest('#board .q');return q?+q.dataset.s:-1};
+const marking=e=>e.button===2||(pen&&e.button===0);
+board.addEventListener('contextmenu',e=>e.preventDefault());
+board.addEventListener('pointerdown',e=>{if(marking(e)){mStart=sqAt(e);e.preventDefault()}});
+window.addEventListener('pointerup',e=>{
+  if(mStart<0||!marking(e))return;
+  const t=sqAt(e),f=mStart;mStart=-1;
+  if(t<0)return;
+  const i=marks.findIndex(m=>m.f===f&&m.t===t);
+  if(i>=0)marks.splice(i,1);else marks.push({f,t});
+  drawMarks();
+});
+$('bPen').onclick=()=>{pen=!pen;$('bPen').setAttribute('aria-pressed',pen);board.classList.toggle('drawing',pen)};
+
 board.addEventListener('click',e=>{
+  if(pen)return;
+  if(marks.length){marks=[];drawMarks()}
+  if(view!==null){go(S.moves.length);return}
   const q=e.target.closest('.q');if(!q||thinking||over())return;
   if(E.turn()!==S.human)return;
   const s=+q.dataset.s,B=E.board();
@@ -189,12 +245,18 @@ function card(h){$('card').innerHTML=h;$('over').classList.add('on')}
 function hideCard(){$('over').classList.remove('on')}
 
 /* ---------- partida ---------- */
-function apply(m){const x=E.find(m.f,m.t,m.pr);const san=E.san(x);E.play(x);S.moves.push({f:x.f,t:x.t,pr:x.pr||0,san});sel=-1;targets=[];save()}
+function apply(m){const x=E.find(m.f,m.t,m.pr);const san=E.san(x);E.play(x);S.moves.push({f:x.f,t:x.t,pr:x.pr||0,san});sel=-1;targets=[];marks=[];view=null;save()}
 function human(m){apply(m);refresh();if(!over())think()}
 function over(){const s=E.status();return s!=='juego'&&s!=='jaque'}
 const RES={mate:'Jaque mate',ahogado:'Tablas por ahogado',cincuenta:'Tablas por la regla de 50 jugadas',repeticion:'Tablas por triple repetición',material:'Tablas: no queda material para dar mate'};
+const label=i=>`${(i>>1)+1}.${i&1?'..':''} ${S.moves[i].san}`;
 function refresh(){
   draw();moves();
+  const L=S.moves.length,at=view??L;
+  $('nFirst').disabled=$('nPrev').disabled=at===0;
+  $('nNext').disabled=$('nLast').disabled=view===null;
+  $('bUndo').disabled=!L;$('bPgn').disabled=!L;
+  if(view!==null){hideCard();status(`Repaso: ${view?label(view-1):'inicio'}`,thinking);return}
   const s=E.status();
   if(over()){
     const won=s==='mate'&&E.turn()!==S.human,txt=s==='mate'?(won?'Jaque mate. ¡Ganas tú!':'Jaque mate. Gana la máquina.'):RES[s];
@@ -202,19 +264,51 @@ function refresh(){
     card(`<b>${txt}</b><p>${S.moves.length} medias jugadas en el nivel ${LV[S.level].name}.</p><div class="row"><button id="cUndo">Deshacer</button><button class="red" id="cNew">Nueva partida</button></div>`);
     $('cUndo').onclick=undo;$('cNew').onclick=newGame;
   }else{hideCard();if(!thinking)status(E.turn()===S.human?(s==='jaque'?'Jaque. Tu turno':'Tu turno'):'Pensando…',thinking)}
-  $('bUndo').disabled=!S.moves.length;
 }
+function go(n){const L=S.moves.length;n=Math.max(0,Math.min(L,n));view=n===L?null:n;sel=-1;targets=[];marks=[];refresh()}
+$('nFirst').onclick=()=>go(0);
+$('nPrev').onclick=()=>go((view??S.moves.length)-1);
+$('nNext').onclick=()=>go((view??S.moves.length)+1);
+$('nLast').onclick=()=>go(S.moves.length);
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea')||e.altKey||e.ctrlKey||e.metaKey)return;
+  const L=S.moves.length,at=view??L,k={ArrowLeft:at-1,ArrowRight:at+1,Home:0,End:L}[e.key];
+  if(k!==undefined){e.preventDefault();go(k)}
+});
+
+/* ---------- PGN para Chess.com / Lichess ---------- */
+function result(){const s=E.status();return s==='mate'?(E.turn()?'1-0':'0-1'):over()?'1/2-1/2':'*'}
+function today(){const d=new Date();return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`}
+function pgn(){
+  const bot=`Ajedrez clásico (${LV[S.level].name})`,r=result();
+  const H=[['Event','Partida contra Ajedrez clásico'],['Site','https://webstacklab.github.io/chess/'],['Date',S.date||today()],['White',S.human?bot:'Yo'],['Black',S.human?'Yo':bot],['Result',r]];
+  let t='';
+  S.moves.forEach((m,i)=>{t+=(i%2?'':(i/2+1)+'. ')+m.san+' '});
+  return H.map(([k,v])=>`[${k} "${v}"]`).join('\n')+'\n\n'+t+r+'\n';
+}
+$('bPgn').onclick=async()=>{
+  const t=pgn(),b=$('bPgn');
+  try{await navigator.clipboard.writeText(t);b.textContent='Copiado ✓';setTimeout(()=>b.textContent='Copiar PGN',1800)}
+  catch(e){
+    card(`<b>PGN de la partida</b><p>Selecciona y copia el texto.</p><textarea id="pgnT" readonly></textarea><div class="row"><button id="cClose">Cerrar</button></div>`);
+    const ta=$('pgnT');ta.value=t;ta.focus();ta.select();$('cClose').onclick=()=>{hideCard();refresh()};
+  }
+};
 function status(t,on){$('st').textContent=t;$('led').classList.toggle('on',!!on)}
 function moves(){
   const el=$('moves');
   if(!S.moves.length){el.innerHTML='<p class="empty" style="grid-column:1/-1">Todavía no hay jugadas.</p>';return}
   let h='';
   for(let i=0;i<S.moves.length;i+=2){
-    const a=S.moves[i],b=S.moves[i+1],n=S.moves.length-1;
-    h+=`<span>${i/2+1}.</span><span class="${i===n?'now':''}">${a.san}</span><span class="${i+1===n?'now':''}">${b?b.san:''}</span>`;
+    const n=S.moves.length-1,v=(view??S.moves.length)-1;
+    const cell=j=>S.moves[j]?`<span data-i="${j}" class="${j===n?'now':''} ${j===v&&view!==null?'view':''}">${S.moves[j].san}</span>`:'<span></span>';
+    h+=`<span>${i/2+1}.</span>${cell(i)}${cell(i+1)}`;
   }
-  el.innerHTML=h;el.scrollTop=el.scrollHeight;
+  el.innerHTML=h;
+  const cur=el.querySelector('.view');
+  if(cur)cur.scrollIntoView({block:'nearest'});else el.scrollTop=el.scrollHeight;
 }
+$('moves').onclick=e=>{const s=e.target.closest('[data-i]');if(s)go(+s.dataset.i+1)};
 function showInfo(r,final){
   lastInfo=r;
   $('dDepth').textContent=r.depth||'–';
@@ -250,7 +344,7 @@ function think(){
 }
 function stopThinking(){jobId++;thinking=false;if(worker){worker.terminate();worker=null}}
 function undo(){
-  stopThinking();hideCard();
+  stopThinking();hideCard();view=null;marks=[];
   if(!S.moves.length)return;
   do{E.back();S.moves.pop()}while(S.moves.length&&E.turn()!==S.human);
   sel=-1;targets=[];save();refresh();
@@ -259,7 +353,7 @@ function undo(){
 function newGame(){
   stopThinking();
   const c=S.pick==='b'?8:S.pick==='r'?(Math.random()<.5?0:8):0;
-  S.human=c;S.flip=c===8;S.moves=[];E.load(START);sel=-1;targets=[];save();
+  S.human=c;S.flip=c===8;S.moves=[];S.date=today();E.load(START);sel=-1;targets=[];marks=[];view=null;save();
   ['dDepth','dNodes','dTime','dEval'].forEach(i=>$(i).textContent='–');$('dPv').textContent=c?'Juegas con negras. La máquina abre.':'Juegas con blancas. Empiezas tú.';
   refresh();if(E.turn()!==S.human)think();
 }
