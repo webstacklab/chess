@@ -6,7 +6,7 @@ Ajedrez en el navegador contra una máquina como las de antes: búsqueda minimax
 
 ## Qué tiene
 
-- **Puzzles tácticos**: 2.899 posiciones de partidas reales con filtros de nivel, apertura, motivo y color, pistas y progreso local. Puzzles de la [base de Lichess](https://database.lichess.org/#puzzles) (CC0).
+- **Puzzles tácticos**: 4.510 posiciones de partidas reales seleccionadas para tus aperturas con filtros de nivel, apertura, motivo y color, pistas y progreso local. Puzzles de la [base de Lichess](https://database.lichess.org/#puzzles) (CC0).
 - **Sonidos** para jugadas, capturas, jaques y resultados, con opción de silenciarlos.
 
 - **5 niveles y uno a medida** (ver la tabla abajo).
