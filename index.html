@@ -91,6 +91,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
 <body>
 <div class="wrap">
 <header><h1>Ajedrez clásico</h1><p>Contra una máquina como las de antes: cálculo puro, sin redes neuronales.</p></header>
+<div class="row" style="margin:0 0 14px"><a href="puzzles.html"><button>Practicar puzzles</button></a><button id="bSound"></button></div>
 <div class="game">
   <div class="unit">
     <div class="bezel">
@@ -143,6 +144,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
 <p class="foot">Profundidad contada en jugadas de un solo bando: profundidad 4 son 2 rondas completas. Notación en inglés (N caballo, B alfil, R torre, Q dama, K rey) para que el PGN sirva en Chess.com y Lichess. Flechas: clic derecho y arrastrar en el ordenador, o botón Marcar en el teléfono. Teclas ← → para repasar. Piezas cburnett (CC BY-SA 3.0), de Lichess. La partida se guarda en este navegador.</p>
 </div>
 <script src="engine.js"></script>
+<script src="sound.js"></script>
 <script>
 {
 const LV=[
@@ -155,6 +157,7 @@ const LV=[
 const NAMES=['','pawn','knight','bishop','rook','queen','king'],GLY=['','♟','♞','♝','♜','♛','♚'];
 const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const E=makeEngine(),$=id=>document.getElementById(id);
+ChessSound.attach($('bSound'));
 let S={moves:[],human:0,level:2,custom:{d:4,pos:0,q:0},flip:false};
 let sel=-1,targets=[],thinking=false,worker=null,jobId=0,pending=null,lastInfo=null;
 let view=null,marks=[],pen=false,mStart=-1;   // view: nº de jugadas mostradas al repasar (null = posición actual)
@@ -245,7 +248,7 @@ function card(h){$('card').innerHTML=h;$('over').classList.add('on')}
 function hideCard(){$('over').classList.remove('on')}
 
 /* ---------- partida ---------- */
-function apply(m){const x=E.find(m.f,m.t,m.pr);const san=E.san(x);E.play(x);S.moves.push({f:x.f,t:x.t,pr:x.pr||0,san});sel=-1;targets=[];marks=[];view=null;save()}
+function apply(m){const x=E.find(m.f,m.t,m.pr);const san=E.san(x);E.play(x);ChessSound.play(E.status()==='mate'?'mate':E.status()==='jaque'?'check':x.c?'capture':'move');S.moves.push({f:x.f,t:x.t,pr:x.pr||0,san});sel=-1;targets=[];marks=[];view=null;save()}
 function human(m){apply(m);refresh();if(!over())think()}
 function over(){const s=E.status();return s!=='juego'&&s!=='jaque'}
 const RES={mate:'Jaque mate',ahogado:'Tablas por ahogado',cincuenta:'Tablas por la regla de 50 jugadas',repeticion:'Tablas por triple repetición',material:'Tablas: no queda material para dar mate'};

@@ -6,6 +6,9 @@ Ajedrez en el navegador contra una máquina como las de antes: búsqueda minimax
 
 ## Qué tiene
 
+- **Puzzles tácticos**: colección inicial de mates y capturas, con pistas y progreso local.
+- **Sonidos** para jugadas, capturas, jaques y resultados, con opción de silenciarlos.
+
 - **5 niveles y uno a medida** (ver la tabla abajo).
 - **Pantalla LCD** que muestra lo que calculó la máquina: profundidad, posiciones revisadas, tiempo, evaluación y la línea que prevé. Si eligió al azar entre jugadas empatadas, lo dice.
 - **Copiar PGN** en notación inglesa, listo para pegar en Chess.com → Análisis o Lichess → Importar.
