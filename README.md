@@ -1,11 +1,12 @@
 # Ajedrez clásico
 
-Ajedrez en el navegador contra una máquina como las de antes: búsqueda minimax con poda alfa-beta y una evaluación sencilla (material y, en los niveles altos, posición básica). Sin redes neuronales ni Stockfish.
+Ajedrez en el navegador contra una máquina como las de antes: búsqueda minimax con poda alfa-beta y una evaluación sencilla (material y, en los niveles altos, posición básica). Sin Stockfish. También se puede jugar contra Maia, un rival que imita a las personas.
 
 **Jugar:** https://webstacklab.github.io/chess/
 
 ## Qué tiene
 
+- **Dos rivales**: la máquina clásica o **Maia-3**, una red neuronal que juega como una persona de 600 a 2600 de rating. Maia corre en el navegador y se descarga solo si la eliges (57 MB, una vez por aparato).
 - **Puzzles tácticos**: 4.510 posiciones de partidas reales seleccionadas para tus aperturas con filtros de nivel, apertura, motivo y color, pistas y progreso local. Puzzles de la [base de Lichess](https://database.lichess.org/#puzzles) (CC0).
 - **Sonidos** para jugadas, capturas, jaques y resultados, con opción de silenciarlos.
 
@@ -17,7 +18,7 @@ Ajedrez en el navegador contra una máquina como las de antes: búsqueda minimax
 - Deshacer, girar tablero, elegir color, todas las reglas (enroque, al paso, coronación, tablas por ahogado, 50 jugadas, triple repetición y material insuficiente).
 - La partida y los ajustes se guardan en el navegador (`localStorage`, clave `ajedrez-clasico-v1`).
 
-## Niveles
+## Niveles de la máquina clásica
 
 La profundidad se cuenta en movimientos de un solo bando: **profundidad 4 = 2 rondas completas** (suya, tuya, suya, tuya).
 
@@ -35,5 +36,7 @@ Material: peón 1, caballo 3, alfil 3, torre 5, dama 9.
 ## Documentación
 
 - [`docs/ESTADO.md`](docs/ESTADO.md): cómo está hecho por dentro, cómo probarlo y publicarlo, y qué queda pendiente.
+
+Maia-3: CSSLab, Universidad de Toronto (AGPL-3.0); detalles en [`maia/README.md`](maia/README.md).
 
 Piezas: cburnett (CC BY-SA 3.0), vía Lichess/chessground.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ajedrez clásico</title>
-<meta name="claude:search" content="Juego de ajedrez para jugar en el navegador contra un motor clásico de búsqueda minimax con poda alfa-beta, sin redes neuronales. Se elige entre cinco niveles o una profundidad a medida, y una pantalla de cristal líquido muestra lo que la máquina calculó: profundidad, posiciones revisadas, evaluación y línea prevista. Parece una computadora de ajedrez de sobremesa de los años 80 y 90.">
+<meta name="claude:search" content="Juego de ajedrez para jugar en el navegador contra un motor clásico de búsqueda minimax con poda alfa-beta, o contra Maia, una red neuronal que juega como una persona de 600 a 2600 de rating. El motor clásico tiene cinco niveles o una profundidad a medida, y una pantalla de cristal líquido muestra lo que la máquina calculó: profundidad, posiciones revisadas, evaluación y línea prevista. Parece una computadora de ajedrez de sobremesa de los años 80 y 90.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=VT323&display=swap">
 <link rel="stylesheet" href="pieces.css">
@@ -64,6 +64,9 @@ button:focus-visible,input:focus-visible{outline:3px solid #3d7bd9;outline-offse
 button:disabled{opacity:.45;cursor:default}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1 1 auto}
 .red{background:var(--led);color:#fff;border-color:transparent}
+.rivals{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}.rivals button[aria-pressed=true]{outline:3px solid var(--led);outline-offset:-3px}
+.maia{display:grid;gap:8px}.maia p{margin:0}.maia label{font-size:17px}.maia label strong{font:700 26px/1 "Chakra Petch",sans-serif;margin-left:6px}.maia input{width:100%}.maia .ends{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:-8px}.maia progress{width:100%;height:14px;accent-color:var(--led)}
+[hidden]{display:none!important}
 .custom{display:none;gap:10px;margin-top:10px;padding:12px;border:1px dashed var(--line);border-radius:10px}.custom.on{display:grid}
 .custom label{display:flex;align-items:center;gap:10px;font-size:15px}
 input[type=range]{flex:1;accent-color:var(--led);height:32px}
@@ -75,7 +78,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
 .side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.side button[aria-pressed=true]{outline:3px solid var(--led);outline-offset:-3px}
 .how{margin-top:32px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .how p{margin:0 0 8px;max-width:66ch}.how h3{font:700 18px/1.2 "Chakra Petch",sans-serif;margin:0 0 6px}
-.foot{color:var(--mute);font-size:13px;margin-top:22px}
+.foot a{color:inherit}.foot{color:var(--mute);font-size:13px;margin-top:22px}
 .marks{position:absolute;inset:clamp(4px,1.2vw,10px);width:calc(100% - 2*clamp(4px,1.2vw,10px));height:calc(100% - 2*clamp(4px,1.2vw,10px));pointer-events:none;z-index:2}
 .cg-wrap.drawing{touch-action:none}
 .nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);gap:6px;margin-top:clamp(8px,1.6vw,14px)}
@@ -90,7 +93,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
 </head>
 <body>
 <div class="wrap">
-<header><h1>Ajedrez clásico</h1><p>Contra una máquina como las de antes: cálculo puro, sin redes neuronales.</p></header>
+<header><h1>Ajedrez clásico</h1><p>Contra una máquina como las de antes, o contra Maia, que juega como una persona.</p></header>
 <div class="row" style="margin:0 0 14px"><a href="puzzles.html"><button>Practicar puzzles</button></a><button id="bSound"></button></div>
 <div class="game">
   <div class="unit">
@@ -109,7 +112,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
         <div><span>Profundidad</span><strong id="dDepth">–</strong></div>
         <div><span>Posiciones</span><strong id="dNodes">–</strong></div>
         <div><span>Tiempo</span><strong id="dTime">–</strong></div>
-        <div><span>Evaluación</span><strong id="dEval">–</strong></div>
+        <div><span id="lEval">Evaluación</span><strong id="dEval">–</strong></div>
       </div>
       <div class="pv" id="dPv">Mueve una pieza: toca la pieza y luego la casilla.</div>
     </div>
@@ -121,7 +124,18 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
       </div>
     </div>
     <div class="box">
-      <h2>Nivel de la máquina</h2>
+      <h2>Rival</h2>
+      <div class="rivals" id="rivals"><button data-r="clasica" aria-pressed="true">Máquina clásica</button><button data-r="maia" aria-pressed="false">Maia</button></div>
+      <div class="maia" id="maiaBox" hidden>
+        <p>Predice lo que jugaría una persona del nivel que elijas, errores incluidos.</p>
+        <label for="mElo">Nivel <strong id="mEloV"></strong></label>
+        <input type="range" id="mElo" min="600" max="2600" step="100">
+        <div class="ends"><span>600</span><span>2600</span></div>
+        <p class="hint" id="mInfo" role="status"></p>
+        <progress id="mBar" max="1" value="0" aria-label="Descarga de Maia" hidden></progress>
+        <button id="mGet" class="red" hidden>Descargar Maia (57 MB)</button>
+        <p class="hint">El nivel se parece al rating de Lichess, que suele salir más alto que el de Chess.com.</p>
+      </div>
       <div class="levels" id="levels"></div>
       <div class="custom" id="custom">
         <label>Profundidad <input type="range" id="cDepth" min="1" max="6" step="1"> <strong id="cDepthV"></strong></label>
@@ -137,13 +151,15 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
   </div>
 </div>
 <section class="how">
-  <div><h3>Cómo piensa</h3><p>Prueba todas sus jugadas, luego todas tus respuestas, y así hasta la profundidad del nivel. Supone que tú siempre respondes lo mejor y elige la jugada que le deja mejor parado. La poda alfa-beta descarta las ramas que ya no pueden cambiar la decisión.</p></div>
+  <div><h3>Cómo piensa la máquina clásica</h3><p>Prueba todas sus jugadas, luego todas tus respuestas, y así hasta la profundidad del nivel. Supone que tú siempre respondes lo mejor y elige la jugada que le deja mejor parado. La poda alfa-beta descarta las ramas que ya no pueden cambiar la decisión.</p></div>
+  <div><h3>Maia, el rival humano</h3><p>No calcula: es una red neuronal que aprendió de partidas de personas. Para cada posición estima qué tan probable es cada jugada en el nivel elegido y elige al azar según esas probabilidades. Corre en tu aparato; la primera vez se descarga.</p></div>
   <div><h3>Qué sabe y qué no</h3><p>En los niveles 1 a 3 solo cuenta material: peón 1, caballo y alfil 3, torre 5, dama 9. No entiende de posición, así que cuando nada está en juego elige al azar entre las jugadas empatadas. Los niveles 4 y 5 suman ideas sencillas de posición, como las máquinas de los 90.</p></div>
-  <div><h3>Su punto débil</h3><p>No ve más allá de su profundidad: el efecto horizonte. Si pierde la dama una jugada después de donde deja de mirar, no se entera. En la pantalla ves lo que calculó; úsalo para tenderle trampas.</p></div>
+  <div><h3>El punto débil de la clásica</h3><p>No ve más allá de su profundidad: el efecto horizonte. Si pierde la dama una jugada después de donde deja de mirar, no se entera. En la pantalla ves lo que calculó; úsalo para tenderle trampas.</p></div>
 </section>
-<p class="foot">Profundidad contada en jugadas de un solo bando: profundidad 4 son 2 rondas completas. Notación en inglés (N caballo, B alfil, R torre, Q dama, K rey) para que el PGN sirva en Chess.com y Lichess. Flechas: clic derecho y arrastrar en el ordenador, o botón Marcar en el teléfono. Teclas ← → para repasar. Piezas cburnett (CC BY-SA 3.0), de Lichess. La partida se guarda en este navegador.</p>
+<p class="foot">Profundidad contada en jugadas de un solo bando: profundidad 4 son 2 rondas completas. Notación en inglés (N caballo, B alfil, R torre, Q dama, K rey) para que el PGN sirva en Chess.com y Lichess. Flechas: clic derecho y arrastrar en el ordenador, o botón Marcar en el teléfono. Teclas ← → para repasar. Piezas cburnett (CC BY-SA 3.0), de Lichess. Maia-3 es de <a href="https://github.com/CSSLab/maia3" target="_blank" rel="noopener">CSSLab, Universidad de Toronto</a> (<a href="https://github.com/webstacklab/chess/blob/main/maia/README.md" target="_blank" rel="noopener">licencias</a>). La partida se guarda en este navegador.</p>
 </div>
 <script src="engine.js"></script>
+<script src="maia.js?v=1"></script>
 <script src="sound.js?v=2"></script>
 <script>
 {
@@ -158,7 +174,7 @@ const NAMES=['','pawn','knight','bishop','rook','queen','king'],ES=['','peón','
 const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const E=makeEngine(),$=id=>document.getElementById(id);
 ChessSound.attach($('bSound'));
-let S={moves:[],human:0,level:2,custom:{d:4,pos:0,q:0},flip:false};
+let S={moves:[],human:0,level:2,custom:{d:4,pos:0,q:0},flip:false,rival:'clasica',elo:1200};
 let sel=-1,targets=[],thinking=false,worker=null,jobId=0,pending=null,lastInfo=null;
 let view=null,marks=[],pen=false,mStart=-1;   // view: nº de jugadas mostradas al repasar (null = posición actual)
 const VE=makeEngine();
@@ -169,6 +185,8 @@ replay();
 
 const opts=()=>{const l=LV[S.level];return l.custom?{depth:S.custom.d,pos:S.custom.pos,q:S.custom.q,time:15000}:{depth:l.d,pos:l.pos,q:l.q,time:l.time||10000}};
 const sqName=s=>E.sq(s);
+const isMaia=()=>S.rival==='maia',rivalName=()=>isMaia()?`Maia ${S.elo}`:LV[S.level].name;
+const maia=makeMaia(maiaUI);
 
 /* ---------- tablero ---------- */
 const board=$('board');
@@ -263,9 +281,9 @@ function refresh(){
   if(view!==null){hideCard();status(`Repaso: ${view?label(view-1):'inicio'}`,thinking);return}
   const s=E.status();
   if(over()){
-    const won=s==='mate'&&E.turn()!==S.human,txt=s==='mate'?(won?'Jaque mate. ¡Ganas tú!':'Jaque mate. Gana la máquina.'):RES[s];
+    const won=s==='mate'&&E.turn()!==S.human,txt=s==='mate'?(won?'Jaque mate. ¡Ganas tú!':isMaia()?'Jaque mate. Gana Maia.':'Jaque mate. Gana la máquina.'):RES[s];
     status(txt,false);
-    card(`<b>${txt}</b><p>${S.moves.length} medias jugadas en el nivel ${LV[S.level].name}.</p><div class="row"><button id="cUndo">Deshacer</button><button class="red" id="cNew">Nueva partida</button></div>`);
+    card(`<b>${txt}</b><p>${S.moves.length} medias jugadas contra ${isMaia()?rivalName():'el nivel '+rivalName()}.</p><div class="row"><button id="cUndo">Deshacer</button><button class="red" id="cNew">Nueva partida</button></div>`);
     $('cUndo').onclick=undo;$('cNew').onclick=newGame;
   }else{hideCard();if(!thinking)status(E.turn()===S.human?(s==='jaque'?'Jaque. Tu turno':'Tu turno'):'Pensando…',thinking)}
 }
@@ -284,7 +302,7 @@ document.addEventListener('keydown',e=>{
 function result(){const s=E.status();return s==='mate'?(E.turn()?'1-0':'0-1'):over()?'1/2-1/2':'*'}
 function today(){const d=new Date();return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`}
 function pgn(){
-  const bot=`Ajedrez clásico (${LV[S.level].name})`,r=result();
+  const bot=isMaia()?rivalName():`Ajedrez clásico (${rivalName()})`,r=result();
   const H=[['Event','Partida contra Ajedrez clásico'],['Site','https://webstacklab.github.io/chess/'],['Date',S.date||today()],['White',S.human?bot:'Yo'],['Black',S.human?'Yo':bot],['Result',r]];
   let t='';
   S.moves.forEach((m,i)=>{t+=(i%2?'':(i/2+1)+'. ')+m.san+' '});
@@ -322,7 +340,7 @@ function showInfo(r,final){
   let ev;
   if(Math.abs(sc)>M-500){const n=Math.ceil((M-Math.abs(sc))/2);ev=(sc>0?'Mate en ':'Recibe mate en ')+n}
   else{const w=(eng?-sc:sc)/100;ev=(w>0?'+':'')+w.toFixed(1)}
-  $('dEval').textContent=ev;
+  $('lEval').textContent='Evaluación';$('dEval').textContent=ev;
   const line=[];let k=0;
   for(const m of r.line){const x=E.find(m.f,m.t,m.pr);if(!x)break;line.push(E.san(x));E.play(x);k++}
   for(;k>0;k--)E.back();
@@ -330,7 +348,25 @@ function showInfo(r,final){
   if(final&&r.ties>1)t+=` · Eligió al azar entre ${r.ties} jugadas igual de buenas de ${r.total}.`;
   $('dPv').textContent=t;
 }
+// Turno de Maia. Si todavía no está descargada, la partida espera a que el usuario la baje o cambie de rival.
+async function thinkMaia(){
+  thinking=true;status('Maia piensa…',true);
+  const id=++jobId,t0=Date.now();
+  let r=null;
+  if(await maia.prepare(false)&&id===jobId)try{r=await maia.move(E,S.elo)}catch(e){}
+  if(id!==jobId)return;
+  if(!r){thinking=false;status(maia.state==='falta'?'Falta descargar Maia':'Maia no está disponible',false);return}
+  const ms=Date.now()-t0;
+  setTimeout(()=>{if(id!==jobId)return;thinking=false;showMaia(r,ms);apply(r.pick.m);refresh()},Math.max(0,700-ms));
+}
+function showMaia(r,ms){
+  const pc=p=>p<.01?'menos del 1 %':Math.round(p*100)+' %',name=x=>E.san(x.m),others=r.moves.filter(x=>x!==r.pick&&x.p>=.02).slice(0,3);
+  $('dDepth').textContent=$('dNodes').textContent='–';$('dTime').textContent=(ms/1000).toFixed(1)+' s';
+  $('lEval').textContent='Blancas';$('dEval').textContent=Math.round(r.white*100)+' %';
+  $('dPv').textContent=`Alguien de ${S.elo} juega ${name(r.pick)} el ${pc(r.pick.p)} de las veces.`+(others.length?' Otras: '+others.map(x=>name(x)+' '+pc(x.p)).join(', ')+'.':'');
+}
 function think(){
+  if(isMaia())return thinkMaia();
   thinking=true;status('Pensando…',true);
   const id=++jobId,o=opts(),fen=E.fen(),t0=Date.now();
   const done=r=>{
@@ -358,7 +394,7 @@ function newGame(){
   stopThinking();
   const c=S.pick==='b'?8:S.pick==='r'?(Math.random()<.5?0:8):0;
   S.human=c;S.flip=c===8;S.moves=[];S.date=today();E.load(START);sel=-1;targets=[];marks=[];view=null;save();
-  ['dDepth','dNodes','dTime','dEval'].forEach(i=>$(i).textContent='–');$('dPv').textContent=c?'Juegas con negras. La máquina abre.':'Juegas con blancas. Empiezas tú.';
+  $('lEval').textContent='Evaluación';['dDepth','dNodes','dTime','dEval'].forEach(i=>$(i).textContent='–');$('dPv').textContent=c?'Juegas con negras. Abre tu rival.':'Juegas con blancas. Empiezas tú.';
   refresh();if(E.turn()!==S.human)think();
 }
 $('bUndo').onclick=undo;
@@ -381,6 +417,31 @@ $('levels').onclick=e=>{const b=e.target.closest('.lv');if(!b)return;S.level=+b.
 $('cDepth').oninput=e=>{S.custom.d=+e.target.value;$('cDepthV').textContent=S.custom.d;save()};
 $('cPos').onchange=e=>{S.custom.pos=e.target.checked?1:0;save()};
 $('cQ').onchange=e=>{S.custom.q=e.target.checked?1:0;save()};
+/* ---------- rival: máquina clásica o Maia ---------- */
+function maiaUI(){
+  const s=maia.state,p=Math.round(maia.progress*100),t={nuevo:'',falta:'La primera vez hay que descargarla. Después queda guardada en este navegador.',bajando:`Descargando… ${p} %`,cargando:'Preparando a Maia…',lista:'Lista. Juega en este aparato, sin conexión con ningún servidor.',error:maia.error};
+  $('mInfo').textContent=t[s]||'';
+  $('mBar').hidden=s!=='bajando';$('mBar').value=maia.progress;
+  $('mGet').hidden=s!=='falta'&&s!=='error';$('mGet').textContent=s==='error'?'Intentar de nuevo':'Descargar Maia (57 MB)';
+}
+function rivalUI(){
+  const m=isMaia();
+  document.querySelectorAll('#rivals button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.r==='maia')===m));
+  $('maiaBox').hidden=!m;$('levels').hidden=m;$('custom').hidden=m;
+  $('mElo').value=S.elo;$('mEloV').textContent=S.elo;
+}
+const rivalTurn=()=>!thinking&&!over()&&E.turn()!==S.human;
+$('rivals').onclick=e=>{
+  const b=e.target.closest('button');if(!b||b.dataset.r===S.rival)return;
+  const mine=E.turn()===S.human;
+  stopThinking();S.rival=b.dataset.r;save();rivalUI();
+  if(isMaia())maia.prepare(false);
+  if(mine)refresh();else if(rivalTurn()){if(view===null)refresh();think()}
+};
+$('mElo').oninput=e=>{S.elo=+e.target.value;$('mEloV').textContent=S.elo;save()};
+$('mGet').onclick=async()=>{if(await maia.prepare(true)&&isMaia()&&rivalTurn())think()};
+rivalUI();
+if(isMaia())maia.prepare(false);
 levelUI();
 refresh();
 if(!over()&&E.turn()!==S.human)think();

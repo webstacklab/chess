@@ -28,7 +28,11 @@ Hay también un artefacto de claude.ai de la primera versión. No se abre fuera 
 - **`puzzles.html`, `puzzles.js`**: entrenador táctico. Elige al azar dando más peso a los puzzles cercanos al nivel elegido. Cualquier jaque mate cuenta como solución, como en Lichess.
 - **`puzzle-data.js`**: 4.510 puzzles de Lichess (CC0). La primera jugada de `line` es la del rival.
 - **`board-drag.js`**: arrastrar piezas en los dos tableros. **`sound.js`**: sonidos generados en el navegador (golpes de madera y campanas), uno por situación: jugada, captura, enroque, coronación, jaque, victoria, derrota, tablas, acierto y error.
-- **`tests/perft.js`**: pruebas del motor. **`tests/puzzles.js`**: legalidad de todos los puzzles y triple repetición.
+- **`maia.js`**: prepara la posición para Maia-3, interpreta su respuesta y elige la jugada. **`maia/worker.js`** descarga los dos archivos grandes (modelo y ONNX Runtime), los guarda con la Cache API (`maia3-v1`) y ejecuta el modelo con un solo hilo, porque GitHub Pages no permite más.
+  - Elige al azar según las probabilidades del modelo y descarta las jugadas de menos del 2 %. Usa el mismo nivel para los dos jugadores.
+  - El modelo solo ve las piezas: no conoce enroques, capturas al paso ni repeticiones. La legalidad la pone `engine.js`.
+  - Si se cambia un archivo de `maia/`, hay que subir el número de `CACHE` en el worker y el `?v=` en `maia.js`.
+- **`tests/perft.js`**: pruebas del motor. **`tests/maia.js`**: codificación de posiciones y jugadas para Maia. **`tests/puzzles.js`**: legalidad de todos los puzzles y triple repetición.
 
 ## Probar
 
@@ -56,10 +60,12 @@ gh api repos/webstacklab/chess/pages/builds/latest --jq .status
 - **2026-12-09**: notación inglesa y «Copiar PGN»; flechas y círculos (clic derecho / botón Marcar); repaso con « ‹ › » y teclas; renombrado a `chess`.
 - **2026-12-14**: puzzles tácticos con filtros, sonidos y arrastrar piezas.
 - **2026-12-16**: triple repetición correcta tras un avance doble de peón; mates alternativos aceptados en los puzzles; piezas sin depender de jsDelivr; nombres de piezas en español; sonidos nuevos.
+- **2026-12-16**: Maia-3 como segundo rival, con nivel de 600 a 2600.
 
 ## Pendiente e ideas
 
 - **APK para Android**: empaquetar la misma página con Capacitor y compilar con GitHub Actions. No requiere reescribir nada.
 - Probar a fondo en el Xiaomi 13 (tacto, velocidad del nivel 5).
 - Posibles mejoras: reloj, pista («¿qué jugaría la máquina?»), libro de aperturas para que la máquina no abra siempre al azar.
+- **Análisis de partidas** con Stockfish en el navegador: clasificar jugadas, precisión y gráfica. Conversado el 2026-12-16; sería el siguiente paso.
 - **Proyecto aparte en conversación**: entrenador de aperturas (gambitos) con repetición espaciada, reutilizando el tablero, las flechas y este motor. Falta que Fernando elija las aperturas y diga su rating aproximado.
