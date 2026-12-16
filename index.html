@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Juego de ajedrez para jugar en el navegador contra un motor clásico de búsqueda minimax con poda alfa-beta, sin redes neuronales. Se elige entre cinco niveles o una profundidad a medida, y una pantalla de cristal líquido muestra lo que la máquina calculó: profundidad, posiciones revisadas, evaluación y línea prevista. Parece una computadora de ajedrez de sobremesa de los años 80 y 90.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=VT323&display=swap">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessground@9.1.1/assets/chessground.cburnett.css">
+<link rel="stylesheet" href="pieces.css">
 <style>
 /* VOICE: juguete serio de los 80, preciso y cálido, nada de neón.
    IDEA: una computadora de ajedrez de sobremesa: carcasa de plástico, tablero empotrado, pantalla LCD.
@@ -144,7 +144,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--led);flex:none}
 <p class="foot">Profundidad contada en jugadas de un solo bando: profundidad 4 son 2 rondas completas. Notación en inglés (N caballo, B alfil, R torre, Q dama, K rey) para que el PGN sirva en Chess.com y Lichess. Flechas: clic derecho y arrastrar en el ordenador, o botón Marcar en el teléfono. Teclas ← → para repasar. Piezas cburnett (CC BY-SA 3.0), de Lichess. La partida se guarda en este navegador.</p>
 </div>
 <script src="engine.js"></script>
-<script src="sound.js"></script>
+<script src="sound.js?v=2"></script>
 <script>
 {
 const LV=[
@@ -154,7 +154,7 @@ const LV=[
  {name:'Años 90',d:4,pos:1,q:1,txt:'4 jugadas, material y posición básica: centro, desarrollo, rey.'},
  {name:'Años 2000',d:5,pos:1,q:1,txt:'5 jugadas, posición y capturas. El más fuerte.',time:7000},
  {name:'A tu medida',custom:1,txt:'Tú eliges la profundidad y qué evalúa.'}];
-const NAMES=['','pawn','knight','bishop','rook','queen','king'],GLY=['','♟','♞','♝','♜','♛','♚'];
+const NAMES=['','pawn','knight','bishop','rook','queen','king'],ES=['','peón','caballo','alfil','torre','dama','rey'],GLY=['','♟','♞','♝','♜','♛','♚'];
 const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const E=makeEngine(),$=id=>document.getElementById(id);
 ChessSound.attach($('bSound'));
@@ -193,7 +193,7 @@ function draw(){
     if((i&7)===0)inner+=`<i class="r">${rr+1}</i>`;
     if((i>>3)===7)inner+=`<i class="f">${'abcdefgh'[ff]}</i>`;
     if(p)inner+=`<piece class="${NAMES[p&7]} ${p&8?'black':'white'}">${glyphs?GLY[p&7]+'︎':''}</piece>`;
-    h+=`<div class="${cls.join(' ')}" data-s="${s}" role="gridcell" aria-label="${sqName(s)}">${inner}</div>`;
+    h+=`<div class="${cls.join(' ')}" data-s="${s}" role="gridcell" aria-label="${sqName(s)}${p?`, ${ES[p&7]} ${p&8?'negro':'blanco'}`:''}">${inner}</div>`;
   }
   board.innerHTML=h;
   drawMarks();
@@ -241,14 +241,15 @@ board.addEventListener('click',e=>{
 });
 function askPromo(ms){
   const c=S.human?'black':'white';
-  card(`<b>Coronar</b><div class="promo">${[5,4,3,2].map(t=>`<button data-p="${t}" aria-label="${NAMES[t]}"><span class="cg-wrap"><piece class="${NAMES[t]} ${c}">${glyphs?GLY[t]+'︎':''}</piece></span></button>`).join('')}</div>`);
+  card(`<b>Coronar</b><div class="promo">${[5,4,3,2].map(t=>`<button data-p="${t}" aria-label="${ES[t]}"><span class="cg-wrap"><piece class="${NAMES[t]} ${c}">${glyphs?GLY[t]+'︎':''}</piece></span></button>`).join('')}</div>`);
   $('card').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{hideCard();human(ms.find(m=>m.pr===+b.dataset.p))});
 }
 function card(h){$('card').innerHTML=h;$('over').classList.add('on')}
 function hideCard(){$('over').classList.remove('on')}
 
 /* ---------- partida ---------- */
-function apply(m){const x=E.find(m.f,m.t,m.pr);const san=E.san(x);E.play(x);ChessSound.play(E.status()==='mate'?'mate':E.status()==='jaque'?'check':x.c?'capture':'move');S.moves.push({f:x.f,t:x.t,pr:x.pr||0,san});sel=-1;targets=[];marks=[];view=null;save()}
+function soundFor(x){const s=E.status();return s==='mate'?(E.turn()===S.human?'lose':'win'):s==='jaque'?'check':s!=='juego'?'draw':x.pr?'promotion':x.fl===2?'castle':x.c?'capture':'move'}
+function apply(m){const x=E.find(m.f,m.t,m.pr);const san=E.san(x);E.play(x);ChessSound.play(soundFor(x));S.moves.push({f:x.f,t:x.t,pr:x.pr||0,san});sel=-1;targets=[];marks=[];view=null;save()}
 function human(m){apply(m);refresh();if(!over())think()}
 function over(){const s=E.status();return s!=='juego'&&s!=='jaque'}
 const RES={mate:'Jaque mate',ahogado:'Tablas por ahogado',cincuenta:'Tablas por la regla de 50 jugadas',repeticion:'Tablas por triple repetición',material:'Tablas: no queda material para dar mate'};

@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Última actualización: 2026-12-09.
+Última actualización: 2026-12-16.
 
 ## Dónde está cada cosa
 
@@ -24,12 +24,16 @@ Hay también un artefacto de claude.ai de la primera versión. No se abre fuera 
   - No detecta repeticiones dentro de la búsqueda (como los programas viejos); sí en la partida.
   - Notación de salida en inglés (N, B, R, Q, K).
   - El mismo archivo sirve de **Web Worker** (`new Worker('engine.js')`) y de módulo de Node para pruebas.
-- **`index.html`**: interfaz, estilos y lógica de partida. Las piezas vienen de la hoja de estilos de chessground en jsDelivr; si no cargara, se usan caracteres Unicode.
-- **`tests/perft.js`**: pruebas del motor.
+- **`index.html`**: interfaz, estilos y lógica de partida. Las piezas vienen de `pieces.css` (local); si no cargara, se usan caracteres Unicode.
+- **`puzzles.html`, `puzzles.js`**: entrenador táctico. Elige al azar dando más peso a los puzzles cercanos al nivel elegido. Cualquier jaque mate cuenta como solución, como en Lichess.
+- **`puzzle-data.js`**: 4.510 puzzles de Lichess (CC0). La primera jugada de `line` es la del rival.
+- **`board-drag.js`**: arrastrar piezas en los dos tableros. **`sound.js`**: sonidos generados en el navegador (golpes de madera y campanas), uno por situación: jugada, captura, enroque, coronación, jaque, victoria, derrota, tablas, acierto y error.
+- **`tests/perft.js`**: pruebas del motor. **`tests/puzzles.js`**: legalidad de todos los puzzles y triple repetición.
 
 ## Probar
 
 ```bash
+node tests/puzzles.js               # puzzles legales y triple repetición
 node tests/perft.js                 # generador de jugadas (5 posiciones perft estándar) y un mate en 1
 python3 -m http.server 8765         # luego abrir http://localhost:8765/
 ```
@@ -50,10 +54,12 @@ gh api repos/webstacklab/chess/pages/builds/latest --jq .status
 
 - **2026-12-08**: primera versión: motor, 5 niveles + a medida, pantalla LCD, deshacer, guardado en el navegador. Publicada en GitHub Pages.
 - **2026-12-09**: notación inglesa y «Copiar PGN»; flechas y círculos (clic derecho / botón Marcar); repaso con « ‹ › » y teclas; renombrado a `chess`.
+- **2026-12-14**: puzzles tácticos con filtros, sonidos y arrastrar piezas.
+- **2026-12-16**: triple repetición correcta tras un avance doble de peón; mates alternativos aceptados en los puzzles; piezas sin depender de jsDelivr; nombres de piezas en español; sonidos nuevos.
 
 ## Pendiente e ideas
 
 - **APK para Android**: empaquetar la misma página con Capacitor y compilar con GitHub Actions. No requiere reescribir nada.
 - Probar a fondo en el Xiaomi 13 (tacto, velocidad del nivel 5).
-- Posibles mejoras: sonido de jugadas, reloj, arrastrar piezas además de tocar, pista («¿qué jugaría la máquina?»), libro de aperturas para que la máquina no abra siempre al azar.
+- Posibles mejoras: reloj, pista («¿qué jugaría la máquina?»), libro de aperturas para que la máquina no abra siempre al azar.
 - **Proyecto aparte en conversación**: entrenador de aperturas (gambitos) con repetición espaciada, reutilizando el tablero, las flechas y este motor. Falta que Fernando elija las aperturas y diga su rating aproximado.

@@ -53,7 +53,8 @@ function makeEngine() {
   }
 
   const sq = s => 'abcdefgh'[s & 7] + ((s >> 4) + 1);
-  const key = () => B.join(',') + side + '|' + castle + '|' + ep;
+  // La casilla al paso solo distingue posiciones si de verdad se puede capturar (regla de la triple repetición).
+  const key = () => B.join(',') + side + '|' + castle + '|' + (ep >= 0 && legal().some(m => m.fl === 1) ? ep : -1);
 
   function attacked(s, by) {
     if (by === 0) { if ((!off(s - 15) && B[s - 15] === 1) || (!off(s - 17) && B[s - 17] === 1)) return true; }
